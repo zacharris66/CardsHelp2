@@ -1,6 +1,7 @@
 package com.zacharris.cardshelp.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,12 @@ import androidx.compose.ui.unit.dp
 import com.zacharris.cardshelp.cardLogic.evaluate
 import com.zacharris.cardshelp.data.PreviousHands
 import com.zacharris.cardshelp.viewModels.viewPastHandsViewModel
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 
 @Composable
 fun ViewPastHandsScreen(
@@ -31,7 +38,7 @@ fun ViewPastHandsScreen(
     val hands by viewModel.hands
 
     LaunchedEffect(Unit) {
-        viewModel.refreshHands()
+        viewModel.refreshHands(selectLatest = true)
     }
 
     Column(
@@ -51,6 +58,40 @@ fun ViewPastHandsScreen(
                 modifier = Modifier.padding(start = 12.dp),
                 style = MaterialTheme.typography.titleLarge
             )
+        }
+
+        // pick which game to show
+        var showGameMenu by remember { mutableStateOf(false) }
+        val selectedGame = viewModel.sessions.find { it.id == viewModel.selectedSessionId }
+
+        Box(modifier = Modifier.padding(top = 8.dp)) {
+            OutlinedButton(onClick = { showGameMenu = true }) {
+                Text(selectedGame?.let { "Game ${it.id}" } ?: "All games")
+            }
+            DropdownMenu(
+                expanded = showGameMenu,
+                onDismissRequest = { showGameMenu = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("All games") },
+                    onClick = {
+                        showGameMenu = false
+                        viewModel.selectSession(null)
+                    }
+                )
+                viewModel.sessions.forEach { session ->
+                    DropdownMenuItem(
+                        text = {
+                            Text("Game ${session.id} · " +
+                                    session.startedAt.substringBefore('.').replace('T', ' '))
+                        },
+                        onClick = {
+                            showGameMenu = false
+                            viewModel.selectSession(session.id)
+                        }
+                    )
+                }
+            }
         }
 
         Text(

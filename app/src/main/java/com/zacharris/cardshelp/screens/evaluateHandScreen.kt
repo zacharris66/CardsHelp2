@@ -123,6 +123,23 @@ fun EvaluateHandScreen(
             }
         }
 
+        // current game + new game button
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = viewModel.currentSession?.let { "Game ${it.id}" } ?: "Loading game...",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedButton(onClick = { viewModel.startNewGame() }) {
+                Text("New Game")
+            }
+        }
+
         // status messages under buttons
         viewModel.statusMessage?.let { message ->
             Text(message, modifier = Modifier.padding(12.dp))}

@@ -17,6 +17,7 @@ import com.zacharris.cardshelp.data.Suit
 import com.zacharris.cardshelp.data.Value
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+import com.zacharris.cardshelp.data.GameSession
 
 class evaluateHandViewModel(
     private val repository: CardsRepository,
@@ -45,6 +46,32 @@ class evaluateHandViewModel(
     // status shown under the buttons ("Reading cards...", "Found 5 cards")
     var statusMessage by mutableStateOf<String?>(null)
         private set
+
+    // the game that new hands are saved into
+    var currentSession by mutableStateOf<GameSession?>(null)
+        private set
+
+    init {
+        // when the app opens, continue the latest game (or start the first one)
+        viewModelScope.launch {
+            currentSession = repository.getLatestSession() ?: createSession()
+        }
+    }
+
+    // creates a new game in the database and returns it with its new id
+    private suspend fun createSession(): GameSession {
+        val session = GameSession(startedAt = LocalDateTime.now().toString())
+        val newId = repository.insertSession(session)
+        return session.copy(id = newId)
+    }
+
+    fun startNewGame() {
+        clearHand()
+        statusMessage = null
+        viewModelScope.launch {
+            currentSession = createSession()
+        }
+    }
 
     // sends photo bytes to Gemini and fills the dropdowns
     fun readCardsFrom(bytes: ByteArray) {
@@ -172,11 +199,18 @@ class evaluateHandViewModel(
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun addPreviousHand(cards: List<Card>, rank: Int) {
-        viewModelScope.launch {
-            repository.insertPreviousHand(PreviousHands(
+    viewModelScope.launch {
+        // in case a hand is evaluated before the game finished loading
+        val session = currentSession ?: createSession().also { currentSession = it }
+
+        repository.insertPreviousHand(
+            PreviousHands(
                 LocalDateTime.now().toString(),
                 cards,
-                rank))
-        }
+                rank,
+                session.id
+            )
+        )
     }
+}
 }

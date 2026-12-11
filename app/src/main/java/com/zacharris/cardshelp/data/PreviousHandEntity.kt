@@ -8,5 +8,6 @@ import androidx.room3.PrimaryKey
 data class PreviousHands(
     @PrimaryKey val name: String,
     val cardsInHand: List<Card>,
-    val rankStatus: Int?
+    val rankStatus: Int?,
+    val sessionId: Long
 )

@@ -10,4 +10,14 @@ class CardsRepository (
     suspend fun insertPreviousHand(hand: PreviousHands) {
         cardsDao.insert(hand)
     }
+
+    // Adds Game Sessions
+    suspend fun insertSession(session: GameSession): Long = cardsDao.insertSession(session)
+
+    suspend fun getAllSessions(): List<GameSession> = cardsDao.getAllSessions()
+
+    suspend fun getLatestSession(): GameSession? = cardsDao.getLatestSession()
+
+    suspend fun getHandsForSession(sessionId: Long): List<PreviousHands> =
+        cardsDao.getHandsForSession(sessionId)
 }

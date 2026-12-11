@@ -9,7 +9,9 @@ class CardsHelpApplication : Application() {
             applicationContext,
             AppDatabase::class.java,
             "cardsHelp.db"
-        ).build()
+        )
+            .fallbackToDestructiveMigration(dropAllTables = true)
+            .build()
     }
 
     val repository : CardsRepository by lazy {
