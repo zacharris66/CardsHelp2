@@ -9,13 +9,13 @@ plugins {
 }
 
 android {
-    namespace = "com.bisswanger.cardshelp"
+    namespace = "com.zacharris.cardshelp"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.bisswanger.cardshelp"
+        applicationId = "com.zacharris.cardshelp"
         minSdk = 24
         targetSdk = 37
         versionCode = 1

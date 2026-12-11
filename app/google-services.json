@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "1079737438206",
-    "project_id": "cardshelp",
-    "storage_bucket": "cardshelp.firebasestorage.app"
+    "project_number": "297247502533",
+    "project_id": "cardshelp-zach",
+    "storage_bucket": "cardshelp-zach.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1079737438206:android:0b14280c94dc13cf7efaaf",
+        "mobilesdk_app_id": "1:297247502533:android:f325f2345f3f36b57540ac",
         "android_client_info": {
-          "package_name": "com.bisswanger.cardshelp"
+          "package_name": "com.zacharris.cardshelp"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyA8pdJzZXxN8E3Zil-Yo2-BH8X-G1z8R9g"
+          "current_key": "AIzaSyAPT8fJwBIxCp9_nsGa7C3Jkr0epPbG_f0"
         }
       ],
       "services": {
