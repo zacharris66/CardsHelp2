@@ -1,7 +1,5 @@
 package com.zacharris.cardshelp.viewModels
 
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,24 +10,24 @@ import com.zacharris.cardshelp.cardLogic.HandType
 import com.zacharris.cardshelp.cardLogic.evaluate
 import com.zacharris.cardshelp.data.Card
 import com.zacharris.cardshelp.data.CardsRepository
+import com.zacharris.cardshelp.data.GameSession
 import com.zacharris.cardshelp.data.PreviousHands
 import com.zacharris.cardshelp.data.Suit
 import com.zacharris.cardshelp.data.Value
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
-import com.zacharris.cardshelp.data.GameSession
 
 class evaluateHandViewModel(
     private val repository: CardsRepository,
 ) : ViewModel()
 {
-    // allow the card to sustain through both dropdown menus of card selection
+    // suit chosen for each of the 5 card slots (null = not chosen yet)
     var selectedSuits by mutableStateOf(
         List<Suit?>(5) { null }
     )
         private set
 
-    // we need this one too for the second drop down menu
+    // value chosen for each of the 5 card slots (null = not chosen yet)
     var selectedValues by mutableStateOf(
         List<Value?>(5) { null }
     )
@@ -43,8 +41,12 @@ class evaluateHandViewModel(
     var errorMessage by mutableStateOf<String?>(null)
         private set
 
-    // status shown under the buttons ("Reading cards...", "Found 5 cards")
+    // status shown under the cards ("Found 5 cards...")
     var statusMessage by mutableStateOf<String?>(null)
+        private set
+
+    // true while Gemini is reading a photo (the screen shows a spinner)
+    var isReading by mutableStateOf(false)
         private set
 
     // the game that new hands are saved into
@@ -73,32 +75,58 @@ class evaluateHandViewModel(
         }
     }
 
-    // sends photo bytes to Gemini and fills the dropdowns
+    // sends photo bytes to Gemini and fills the card slots
     fun readCardsFrom(bytes: ByteArray) {
-        statusMessage = "Reading cards..."
+        if (isReading) return
+        isReading = true
+        statusMessage = null
+        errorMessage = null
+
         viewModelScope.launch {
             try {
                 val cards = GeminiCardReader.readCards(bytes)
                     .mapNotNull { label -> Card.fromLabel(label) }
+                    .distinct()
 
                 clearHand()
                 cards.take(5).forEachIndexed { i, card ->
-                    updateSuit(i, card.suit)
-                    updateValue(i, card.value)
+                    setCard(i, card)
                 }
-                statusMessage = "Found ${cards.size} cards"
+                statusMessage = when {
+                    cards.isEmpty() -> "No cards found. Tap a card to choose it."
+                    cards.size < 5 -> "Found ${cards.size} cards. Tap the empty spots to add the rest."
+                    else -> "Found ${cards.size} cards. Tap any card to change it."
+                }
             } catch (e: Exception) {
                 statusMessage = "Couldn't read cards: ${e.message}"
+            } finally {
+                isReading = false
             }
         }
+    }
+
+    // sets one whole card (suit + value) in a slot, used by the card picker
+    fun setCard(index: Int, card: Card) {
+        selectedSuits = selectedSuits.toMutableList().also { it[index] = card.suit }
+        selectedValues = selectedValues.toMutableList().also { it[index] = card.value }
+
+        // the hand changed, so the old result no longer applies
+        handResult = null
+        errorMessage = null
+    }
+
+    // empties one slot again
+    fun removeCard(index: Int) {
+        selectedSuits = selectedSuits.toMutableList().also { it[index] = null }
+        selectedValues = selectedValues.toMutableList().also { it[index] = null }
+        handResult = null
+        errorMessage = null
     }
 
     // Function: allow changes to card suit
     fun updateSuit(index: Int, suit: Suit) {
         val updatedSuits = selectedSuits.toMutableList()
-
         updatedSuits[index] = suit
-
         selectedSuits = updatedSuits
 
         // clear hand result on card change
@@ -108,34 +136,22 @@ class evaluateHandViewModel(
     // Function: allows changes to card value
     fun updateValue(index: Int, value: Value) {
         val updatedValues = selectedValues.toMutableList()
-
         updatedValues[index] = value
-
         selectedValues = updatedValues
 
         // clear hand result on card change
         handResult = null
     }
 
-    //Function:  clears the drop down menus
+    // Function: clears all card slots
     fun clearHand() {
-
-        // clear suits
         selectedSuits = List(5) { null }
-
-        // clear card values
         selectedValues = List(5) { null }
-
-        // clear hand result
         handResult = null
-
-        // clear error messages
         errorMessage = null
     }
 
-    // Function: flexible evaluate function for camera or dropdown menu cards
-    // unsure how the camera cards will get evaluated so this should be flexible for that
-    @RequiresApi(Build.VERSION_CODES.O)
+    // Function: flexible evaluate function for camera or picked cards
     fun evaluateHand(cards: List<Card>) {
         // clear previous error messages
         errorMessage = null
@@ -149,7 +165,7 @@ class evaluateHandViewModel(
             return
         }
 
-        // ensure no duplicates
+        // ensure no duplicates (the picker prevents this, kept as a safety net)
         if (cards.distinct().size != 5) {
             errorMessage = "You cannot select the same card twice."
             return
@@ -165,21 +181,14 @@ class evaluateHandViewModel(
         addPreviousHand(cards, result.rank)
     }
 
-    // Function: processes the dropdown menu cards and calls the previous function to evaluate
-    @RequiresApi(Build.VERSION_CODES.O)
+    // Function: builds the hand from the 5 slots and evaluates it
     fun evaluateSelectedCards() {
-        // clear previous error messages
         errorMessage = null
-
-        // clear previous result
         handResult = null
 
-        // empty list to hold card data
         val cards = mutableListOf<Card>()
 
-        // for each card drop down
         for (i in 0 until 5) {
-
             val suit = selectedSuits[i]
             val value = selectedValues[i]
 
@@ -189,28 +198,25 @@ class evaluateHandViewModel(
                 return
             }
 
-            // create applicable cards from menus
             cards.add(Card(suit, value))
         }
 
-        // calls the previous evaluate function
         evaluateHand(cards)
     }
 
-    @RequiresApi(Build.VERSION_CODES.O)
     fun addPreviousHand(cards: List<Card>, rank: Int) {
-    viewModelScope.launch {
-        // in case a hand is evaluated before the game finished loading
-        val session = currentSession ?: createSession().also { currentSession = it }
+        viewModelScope.launch {
+            // in case a hand is evaluated before the game finished loading
+            val session = currentSession ?: createSession().also { currentSession = it }
 
-        repository.insertPreviousHand(
-            PreviousHands(
-                LocalDateTime.now().toString(),
-                cards,
-                rank,
-                session.id
+            repository.insertPreviousHand(
+                PreviousHands(
+                    LocalDateTime.now().toString(),
+                    cards,
+                    rank,
+                    session.id
+                )
             )
-        )
+        }
     }
-}
 }
